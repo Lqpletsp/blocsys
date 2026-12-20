@@ -2,7 +2,6 @@
 #define RAM_HPP
 #include "basic_components.hpp"
 #include "components_globals.h"
-#include <array>
 #include <vector>
 namespace memory_components {
 class gated_latch {
@@ -37,26 +36,22 @@ public:
 
   void set_data_net(cpu_components::bits bit) { data_net_.change_signal(bit); }
 };
-class register_8b {
-private:
+class register_nb {
 private:
   cpu_components::net *write_enable_;
-  std::array<gated_latch, 8> gated_latches_;
+  std::vector<gated_latch> gated_latches_;
+  size_t register_size_;
   cpu_components::bus *bus_in_;
 
 public:
-  register_8b(cpu_components::net *write_enable, cpu_components::bus *bus_in)
-      : write_enable_(write_enable), bus_in_(bus_in),
-        gated_latches_{{
-            gated_latch(write_enable_),
-            gated_latch(write_enable_),
-            gated_latch(write_enable_),
-            gated_latch(write_enable_),
-            gated_latch(write_enable_),
-            gated_latch(write_enable_),
-            gated_latch(write_enable_),
-            gated_latch(write_enable_),
-        }} {};
+  register_nb(size_t size, cpu_components::net *write_enable,
+              cpu_components::bus *bus_in)
+      : write_enable_(write_enable), bus_in_(bus_in), register_size_(size) {
+    gated_latches_.resize(size);
+    for (size_t idx = 0; idx < register_size_; ++idx) {
+      gated_latches_.at(idx) = gated_latch{write_enable_};
+    }
+  };
   void eval() {
     if (write_enable_->get_signal() == cpu_components::bits::LOW)
       return;
@@ -72,7 +67,7 @@ public:
     write_enable_->change_signal(bit);
   }
   cpu_components::bits get_data_nth_latch(size_t n) {
-    if (n > 7)
+    if (n > register_size_)
       return cpu_components::bits::LOW;
     return gated_latches_.at(n).get_data_stored();
   }
@@ -101,9 +96,12 @@ public:
           ((uint8_t)address_bus_->get_line(idx)->get_signal() << idx);
       ++idx;
     }
-    if (ram_address > container_size_)
+    if (ram_address + (data_bus_->get_bus_size() - 1) > container_size_ - 1 ||
+        data_bus_->get_bus_size() != data_bus_->get_bus_size())
       return;
-    // store 3 byte values in data_bus
+    for (size_t i = 0; i < data_bus_->get_bus_size(); ++i) {
+      data_bus_->change_line(0, container_[ram_address + i]);
+    }
   }
 };
 } // namespace memory_components
