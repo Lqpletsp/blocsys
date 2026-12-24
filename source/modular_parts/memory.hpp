@@ -40,27 +40,46 @@ class register_nb {
 private:
   cpu_components::net *write_enable_;
   std::vector<gated_latch> gated_latches_;
-  size_t register_size_;
-  cpu_components::bus *bus_in_;
+  size_t register_size_, bus_out_size_;
+  cpu_components::bus *bus_out_;
 
 public:
   register_nb(size_t size, cpu_components::net *write_enable,
-              cpu_components::bus *bus_in)
-      : write_enable_(write_enable), bus_in_(bus_in), register_size_(size) {
+              cpu_components::bus *bus_out)
+      : write_enable_(write_enable), bus_out_(bus_out), register_size_(size) {
     gated_latches_.resize(size);
     for (size_t idx = 0; idx < register_size_; ++idx) {
       gated_latches_.at(idx) = gated_latch{write_enable_};
     }
+    bus_out_size_ = bus_out_->get_bus_size();
   };
-  void eval() {
+  void eval(size_t pos) {
+    // pos indicates a specific part of the register
+    // pos | range
+    // 0   | [0, 7]
+    // 1   | [8, 15]
+    // 2   | [16, 23], and so on
     if (write_enable_->get_signal() == cpu_components::bits::LOW)
       return;
-    for (size_t idx = 0; idx < gated_latches_.size(); ++idx) {
-      auto bus_line = bus_in_->get_line(idx)->get_signal();
+    size_t total_it = 8 * (pos + 1) - 1;
+    total_it = (total_it > register_size_) ? register_size_ : total_it;
+    for (size_t idx = pos * 8; idx < total_it; ++idx) {
+      cpu_components::bits bus_line;
+      if (bus_out_size_ < idx)
+        bus_line = bus_out_->get_line(idx % register_size_)->get_signal();
+      else
+        bus_line = bus_out_->get_line(idx)->get_signal();
       if (bus_line == gated_latches_.at(idx).get_data_stored())
         continue;
       gated_latches_.at(idx).set_data_net(bus_line);
       gated_latches_.at(idx).eval();
+    }
+  }
+  void get_data() {
+    size_t total_it =
+        (register_size_ > bus_out_size_) ? bus_out_size_ : register_size_;
+    for (size_t idx = 0; idx < total_it; ++idx) {
+      bus_out_->change_line(idx, gated_latches_.at(idx).get_data_stored());
     }
   }
   void set_write_enable_net(cpu_components::bits bit) {
@@ -96,10 +115,12 @@ public:
           ((uint8_t)address_bus_->get_line(idx)->get_signal() << idx);
       ++idx;
     }
-    if (ram_address + (data_bus_->get_bus_size() - 1) > container_size_ - 1 ||
+    size_t it_total =
+        (data_bus_->get_bus_size() > 8) ? 8 : data_bus_->get_bus_size();
+    if (ram_address + (it_total - 1) > container_size_ - 1 ||
         data_bus_->get_bus_size() != data_bus_->get_bus_size())
       return;
-    for (size_t i = 0; i < data_bus_->get_bus_size(); ++i) {
+    for (size_t i = 0; i < it_total; ++i) {
       data_bus_->change_line(0, container_[ram_address + i]);
     }
   }

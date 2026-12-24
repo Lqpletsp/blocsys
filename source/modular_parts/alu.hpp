@@ -64,7 +64,7 @@ public:
 };
 class parallel_adder_8b {
 private:
-  bus *bus_in_, *bus_out_;
+  bus *bus_in1_, *bus_in2_, *bus_out_;
   net *overflow_net_; // to put out overflow signals
   // Each inner array holds 5 nets: [0]=A, [1]=B, [2]=Carry (in), [3]=Sum,
   // [4]=Carry (out)
@@ -72,8 +72,8 @@ private:
   std::array<full_adder, 8> full_adders_;
 
 public:
-  parallel_adder_8b(bus *bus_in, bus *bus_out, net *overflow_net)
-      : bus_in_(bus_in), bus_out_(bus_out),
+  parallel_adder_8b(bus *bus_in1, bus *bus_in2, bus *bus_out, net *overflow_net)
+      : bus_in1_(bus_in1), bus_in2_(bus_in2), bus_out_(bus_out),
         full_adders_{{
             full_adder(&fa_nets_[0][0], &fa_nets_[0][1], &fa_nets_[0][2],
                        &fa_nets_[0][3], &fa_nets_[0][4]),
@@ -94,21 +94,18 @@ public:
         }},
         overflow_net_(overflow_net) {};
   void eval() {
-    fa_nets_[0][0].change_signal(bus_in_->get_line(0)->get_signal());
-    fa_nets_[0][1].change_signal(bus_in_->get_line(8)->get_signal());
+    if (bus_in1_->get_bus_size() != bus_in2_->get_bus_size()) {
+      return;
+    }
+    fa_nets_[0][0].change_signal(bus_in1_->get_line(0)->get_signal());
+    fa_nets_[0][1].change_signal(bus_in2_->get_line(0)->get_signal());
     fa_nets_[0][2].change_signal(bits::LOW);
     full_adders_[0].eval();
-    for (size_t it = 1; it < 8; ++it) {
-      bits A = bits::LOW, B = bits::LOW, Cin;
-      if (it == bus_in_->get_bus_size())
-        // for better accuracy and not to let go of the msb carry-over
-        Cin = fa_nets_[it - 1][4].get_signal();
-      else if (it < bus_in_->get_bus_size()) {
-        A = bus_in_->get_line(it)->get_signal();
-        B = bus_in_->get_line(it + 8)->get_signal();
-        Cin = fa_nets_[it - 1][4].get_signal();
-      } else
-        Cin = bits::LOW;
+    bits A, B, Cin;
+    for (size_t it = 1; it < bus_in1_->get_bus_size(); ++it) {
+      A = bus_in1_->get_line(it)->get_signal();
+      B = bus_in2_->get_line(it + 8)->get_signal();
+      Cin = fa_nets_[it - 1][4].get_signal();
       fa_nets_[it][0].change_signal(A);
       fa_nets_[it][1].change_signal(B);
       fa_nets_[it][2].change_signal(Cin);
@@ -123,7 +120,7 @@ public:
 };
 class parallell_subtractor_8b {
 private:
-  bus *bus_in_, *bus_out_;
+  bus *bus_in1_, *bus_in2_, *bus_out_;
   net *overflow_net_; // to put out overflow signals
   // Each inner array holds 5 nets: [0]=A, [1]=B, [2]=Borrow (in),
   // [3]=Difference, [4]=Borrow (out)
@@ -131,8 +128,9 @@ private:
   std::array<full_subtractor, 8> full_subtractors_;
 
 public:
-  parallell_subtractor_8b(bus *bus_in, bus *bus_out, net *overflow_net)
-      : bus_in_(bus_in), bus_out_(bus_out),
+  parallell_subtractor_8b(bus *bus_in1, bus *bus_in2, bus *bus_out,
+                          net *overflow_net)
+      : bus_in1_(bus_in1), bus_in2_(bus_in2), bus_out_(bus_out),
         full_subtractors_{{
             full_subtractor(&fs_nets_[0][0], &fs_nets_[0][1], &fs_nets_[0][2],
                             &fs_nets_[0][3], &fs_nets_[0][4]),
@@ -153,23 +151,18 @@ public:
         }},
         overflow_net_(overflow_net) {}
   void eval() {
-    if (!bus_in_ || !bus_out_) {
+    if (bus_in1_->get_bus_size() != bus_in2_->get_bus_size()) {
+      return;
     }
-    fs_nets_[0][0].change_signal(bus_in_->get_line(0)->get_signal());
-    fs_nets_[0][1].change_signal(bus_in_->get_line(8)->get_signal());
+    fs_nets_[0][0].change_signal(bus_in1_->get_line(0)->get_signal());
+    fs_nets_[0][1].change_signal(bus_in2_->get_line(0)->get_signal());
     fs_nets_[0][2].change_signal(bits::LOW);
     full_subtractors_[0].eval();
-    for (size_t it = 1; it < 8; ++it) {
-      bits A = bits::LOW, B = bits::LOW, Cin;
-      if (it == bus_in_->get_bus_size())
-        // for better accuracy and not to let go of the msb carry-over
-        Cin = fs_nets_[it - 1][4].get_signal();
-      else if (it < bus_in_->get_bus_size()) {
-        A = bus_in_->get_line(it)->get_signal();
-        B = bus_in_->get_line(it + 8)->get_signal();
-        Cin = fs_nets_[it - 1][4].get_signal();
-      } else
-        Cin = bits::LOW;
+    bits A, B, Cin;
+    for (size_t it = 1; it < bus_in1_->get_bus_size(); ++it) {
+      A = bus_in1_->get_line(it)->get_signal();
+      B = bus_in2_->get_line(it + 8)->get_signal();
+      Cin = fs_nets_[it - 1][4].get_signal();
       fs_nets_[it][0].change_signal(A);
       fs_nets_[it][1].change_signal(B);
       fs_nets_[it][2].change_signal(Cin);
@@ -202,7 +195,7 @@ public:
 };
 class arithmetic_logic_unit_8b {
 private:
-  bus *bus_in_, *bus_out_;
+  bus *bus_in1_, *bus_in2_, *bus_out_;
   net *net_in1_, *net_in2_, *net_in3_; // 2^3 : 1; 8 (adder, subtractor,
                                        // logic(AND, OR, NOT, XOR)) 4 + 2 -> 6
   net *net_out_;                       // overflow signal
@@ -211,13 +204,14 @@ private:
   logic_unit logic1;
 
 public:
-  arithmetic_logic_unit_8b(bus *bus_in, bus *bus_out, net *net_in1,
-                           net *net_in2, net *net_in3, net *net_out)
-      : bus_in_(bus_in), bus_out_(bus_out), net_in1_(net_in1),
-        net_out_(net_out), net_in2_(net_in2), net_in3_(net_in3),
-        adder1(bus_in_, bus_out_, net_out_),
-        subtractor1(bus_in_, bus_out_, net_out_),
-        logic1(bus_in_->get_line(0), bus_in_->get_line(1), net_out_) {};
+  arithmetic_logic_unit_8b(bus *bus_in1, bus *bus_in2, bus *bus_out,
+                           net *net_in1, net *net_in2, net *net_in3,
+                           net *net_out)
+      : bus_in1_(bus_in1), bus_in2_(bus_in2), bus_out_(bus_out),
+        net_in1_(net_in1), net_out_(net_out), net_in2_(net_in2),
+        net_in3_(net_in3), adder1(bus_in1_, bus_in2, bus_out_, net_out_),
+        subtractor1(bus_in1_, bus_in2, bus_out_, net_out_),
+        logic1(bus_in1_->get_line(0), bus_in2_->get_line(0), net_out_) {};
   void eval() {
     uint8_t eval_val = (uint8_t)net_in3_->get_signal();
     eval_val |= ((uint8_t)net_in2_->get_signal()) << 1;
