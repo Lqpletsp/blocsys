@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <utility>
 #include <vector>
-namespace components {
+namespace cpu_components {
 class full_adder {
 private:
   xor_gate xor1_, xor2_;
@@ -149,5 +149,5 @@ public:
     return {result, flag_bits};
   }
 };
-} // namespace components
+} // namespace cpu_components
 #endif

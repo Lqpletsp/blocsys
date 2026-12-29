@@ -1,7 +1,7 @@
 #ifndef GATES_HPP
 #define GATES_HPP
 #include "../globals.hpp"
-namespace components {
+namespace cpu_components {
 class and_gate {
 public:
   bits eval(bits A, bits B) { return (bits)((uint8_t)A & (uint8_t)B); }
@@ -18,5 +18,5 @@ class xor_gate {
 public:
   bits eval(bits A, bits B) { return (bits)(!(uint8_t)A ^ !(uint8_t)B); }
 };
-} // namespace components
+} // namespace cpu_components
 #endif
