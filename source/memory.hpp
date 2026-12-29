@@ -2,6 +2,7 @@
 #define MEMORY_HPP
 #include "cpu/gates.hpp"
 #include "globals.hpp"
+#include <cstddef>
 namespace memory_components {
 class gated_latch {
 private:
@@ -27,6 +28,11 @@ private:
   std::size_t register_size_;
 
 public:
+  register_nb(size_t size) : register_size_(size) {
+    for (std::size_t idx = 0; idx < register_size_; ++idx) {
+      gated_latches_.push_back(gated_latch{});
+    }
+  }
   void set_latch(bits data, std::size_t latch_index) {
     if (latch_index > register_size_)
       return;
