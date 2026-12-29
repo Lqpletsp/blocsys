@@ -84,29 +84,37 @@ public:
       }
     }
   };
-  std::pair<std::vector<bits>, bits> eval(std::vector<bits> bus_A,
-                                          std::vector<bits> bus_B,
-                                          alu_components component,
-                                          size_t component_idx) {
-    std::vector<bits> result;
+  std::pair<std::vector<bits>, std::vector<bits>> eval(std::vector<bits> bus_A,
+                                                       std::vector<bits> bus_B,
+                                                       alu_components component,
+                                                       size_t component_idx) {
+    std::vector<bits> result, flag_bits;
+    flag_bits.resize(sys_bits_);
     bits flag;
     if (component_idx > component_quantity_ - 1 ||
         bus_A.size() != bus_B.size()) {
-      return {result, bits::LOW};
+      return {result, flag_bits};
     }
     switch (component) {
     case alu_components::add:
       std::tie(result, flag) =
           parallel_adders_[component_idx].eval(bus_A, bus_B);
+      if (flag == bits::HIGH)
+        flag_bits.front() = bits::HIGH;
       break;
     case alu_components::sub: {
       std::tie(result, flag) =
           parallel_adders_[component_idx].eval(bus_A, invert_bits(bus_B));
       std::vector<bits> bin_one;
       bin_one.resize(bus_A.size());
-      bin_one.back() = bits::HIGH;
+      bin_one.front() = bits::HIGH;
+      if (flag == bits::HIGH) {
+        flag_bits.front() = bits::HIGH;
+        if (flag_bits.size() > 1)
+          flag_bits.at(1) = bits::HIGH;
+      }
       std::tie(result, flag) =
-          parallel_adders_[component_idx].eval(bus_A, bin_one);
+          parallel_adders_[component_idx].eval(result, bin_one);
       break;
     }
     case alu_components::b_and: {
@@ -138,7 +146,7 @@ public:
     default:
       break;
     }
-    return {result, flag};
+    return {result, flag_bits};
   }
 };
 } // namespace components
