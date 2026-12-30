@@ -36,14 +36,53 @@ public:
   void set_latch(bits data, std::size_t latch_index) {
     if (latch_index > register_size_)
       return;
+    if (gated_latches_.at(latch_index).get_data() == data)
+      return;
     gated_latches_.at(latch_index).set_data(data, bits::HIGH);
+  }
+  void set_latches(std::vector<bits> data) {
+    std::size_t it_count =
+        (data.size() >= register_size_) ? register_size_ : data.size();
+    for (std::size_t idx = 0; idx < it_count; ++idx) {
+      if (gated_latches_.at(idx).get_data() == data.at(idx)) {
+        continue;
+      }
+      gated_latches_.at(idx).set_data(data.at(idx), bits::HIGH);
+    }
   }
   bits get_latch_data(std::size_t latch_index) {
     if (latch_index > register_size_)
       return bits::LOW;
     return gated_latches_.at(latch_index).get_data();
   }
+  std::vector<bits> get_latches_data() {
+    std::vector<bits> register_data;
+    for (std::size_t idx = 0; idx < register_size_; ++idx) {
+      register_data.push_back(gated_latches_.at(idx).get_data());
+    }
+    return register_data;
+  }
   std::size_t get_register_size() { return register_size_; }
+};
+class dynamic_random_access_memory {
+private:
+  std::vector<bits> container_;
+  std::size_t ram_size_;
+  std::size_t return_quantity_;
+
+public:
+  dynamic_random_access_memory(std::size_t system_bits)
+      : return_quantity_(system_bits) {};
+  std::vector<bits> get_data(long address) {
+    std::vector<bits> data_vec;
+    if (address + return_quantity_ <= ram_size_ - 1) {
+      for (size_t idx = 0; idx < return_quantity_; ++idx) {
+        data_vec.push_back(container_.at(idx));
+      }
+    }
+    return data_vec; // empty data vector if out of bounds
+  }
+  std::size_t get_ram_size() { return ram_size_; }
 };
 } // namespace memory_components
 #endif
