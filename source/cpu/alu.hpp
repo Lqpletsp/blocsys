@@ -65,15 +65,8 @@ private:
   }
 
 public:
-  arithmetic_logic_unit(std::size_t component_quantity, size_t exp)
-      : component_quantity_(component_quantity) {
-    if (exp == 0)
-      sys_bits_ = 1;
-    else {
-      for (std::size_t idx = 0; idx < exp - 1; ++idx) {
-        sys_bits_ *= 2;
-      }
-    }
+  arithmetic_logic_unit(std::size_t component_quantity, std::size_t sys_bits)
+      : component_quantity_(component_quantity), sys_bits_(sys_bits) {
     and_gates_.resize(component_quantity_);
     or_gates_.resize(component_quantity_);
     xor_gates_.resize(component_quantity_);
@@ -84,16 +77,16 @@ public:
       }
     }
   };
-  std::pair<std::vector<bits>, std::vector<bits>> eval(std::vector<bits> bus_A,
-                                                       std::vector<bits> bus_B,
-                                                       alu_components component,
-                                                       size_t component_idx) {
+  std::pair<std::vector<bits>, idt> eval(std::vector<bits> bus_A,
+                                         std::vector<bits> bus_B,
+                                         alu_components component,
+                                         size_t component_idx) {
     std::vector<bits> result, flag_bits;
     flag_bits.resize(sys_bits_);
     bits flag;
     if (component_idx > component_quantity_ - 1 ||
         bus_A.size() != bus_B.size()) {
-      return {result, flag_bits};
+      return {result, idt::BusSizeMismatch};
     }
     switch (component) {
     case alu_components::add:
@@ -146,7 +139,7 @@ public:
     default:
       break;
     }
-    return {result, flag_bits};
+    return {result, idt::Null};
   }
 };
 } // namespace cpu_components

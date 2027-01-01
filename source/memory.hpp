@@ -62,6 +62,14 @@ public:
     }
     return register_data;
   }
+  long get_literal_latches_data() {
+    long rtr_data;
+    for (std::size_t idx = register_size_; idx >= 0; --idx) {
+      // because of the little endian format
+      rtr_data |= (rtr_data << 1 | (long)gated_latches_.at(idx).get_data());
+    }
+    return rtr_data;
+  }
   std::size_t get_register_size() { return register_size_; }
 };
 class dynamic_random_access_memory {
@@ -71,12 +79,22 @@ private:
   std::size_t return_quantity_;
 
 public:
-  dynamic_random_access_memory(std::size_t system_bits)
-      : return_quantity_(system_bits) {};
+  dynamic_random_access_memory(std::size_t return_quantity)
+      : return_quantity_(return_quantity) {};
   std::vector<bits> get_data(long address) {
     std::vector<bits> data_vec;
     if (address + return_quantity_ <= ram_size_ - 1) {
       for (size_t idx = 0; idx < return_quantity_; ++idx) {
+        data_vec.push_back(container_.at(idx));
+      }
+    }
+    return data_vec; // empty data vector if out of bounds
+  }
+  std::vector<bits> get_amount_data(long address,
+                                    std::size_t return_quantity__) {
+    std::vector<bits> data_vec;
+    if (address + return_quantity__ <= ram_size_ - 1) {
+      for (size_t idx = 0; idx < return_quantity__; ++idx) {
         data_vec.push_back(container_.at(idx));
       }
     }
