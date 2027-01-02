@@ -8,7 +8,7 @@ private:
   cpu_components::arithmetic_logic_unit alu_;
   memory_components::register_nb program_counter_, instruction_register_,
       memory_address_register_, memory_data_register_;
-  memory_components::register_nb e_flag;
+  memory_components::register_nb e_flag, accumulator_;
   memory_components::dynamic_random_access_memory *dram_;
 
   void write_flag_register_for_error(idt x) {
@@ -26,7 +26,8 @@ public:
         alu_(component_quantity, sys_bits_), program_counter_(registers_size_),
         instruction_register_(registers_size_),
         memory_address_register_(registers_size_),
-        memory_data_register_(registers_size_), e_flag(registers_size_) {};
+        memory_data_register_(registers_size_), e_flag(registers_size_),
+        accumulator_(registers_size_) {};
   void eval() {
     for (;;) {
       switch ((cycle_step)step_) {
@@ -51,6 +52,8 @@ public:
         break;
       };
       case cycle_step::decode: {
+        // Instruction Register: [<arg1><instruction>] (each element inverse)
+        break;
       };
       case cycle_step::execute: {
       }

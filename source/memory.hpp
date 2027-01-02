@@ -2,7 +2,6 @@
 #define MEMORY_HPP
 #include "cpu/gates.hpp"
 #include "globals.hpp"
-#include <cstddef>
 namespace memory_components {
 class gated_latch {
 private:
@@ -45,6 +44,7 @@ public:
         (data.size() >= register_size_) ? register_size_ : data.size();
     for (std::size_t idx = 0; idx < it_count; ++idx) {
       if (gated_latches_.at(idx).get_data() == data.at(idx)) {
+        // for optimization
         continue;
       }
       gated_latches_.at(idx).set_data(data.at(idx), bits::HIGH);
@@ -63,10 +63,10 @@ public:
     return register_data;
   }
   long get_literal_latches_data() {
-    long rtr_data;
-    for (std::size_t idx = register_size_; idx >= 0; --idx) {
-      // because of the little endian format
-      rtr_data |= (rtr_data << 1 | (long)gated_latches_.at(idx).get_data());
+    long rtr_data = 0;
+    for (std::size_t idx = 0; idx < register_size_; ++idx) {
+      rtr_data = rtr_data << 1;
+      rtr_data |= (int)gated_latches_.at(idx).get_data();
     }
     return rtr_data;
   }
